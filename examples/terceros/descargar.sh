@@ -4,7 +4,8 @@
 #
 #   sh examples/terceros/descargar.sh            # everything
 #   sh examples/terceros/descargar.sh sqlite     # only one: sqlite, microdot,
-#                                                # mongoose, stb, minimp3, tflite-micro
+#                                                # mongoose, stb, minimp3, tflite-micro,
+#                                                # doomgeneric, freedoom
 #
 # Leaves them in examples/terceros/<name>/.  Versions and hashes are the
 # ones tested on the board (2026-11-23).
@@ -18,6 +19,10 @@ MICRODOT_VER=v2.8.0
 MONGOOSE_VER=7.24
 STB_COMMIT=6b5799bae8a1fe3792691ef4b72ae26434c3e799   # stb_image v2.34
 MINIMP3_COMMIT=48e3a085f0e1a99446b34614e1e7f17f09dc2e82
+# Doom: doomgeneric (GPL-2.0, fixed commit) and Freedoom (BSD-style), tested 2026-11-27.
+DOOMGENERIC_COMMIT=e257a09527062bfb986b6e5e0780839b6cbd5b71
+FREEDOOM_VER=0.13.0
+FREEDOOM_SHA=3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59
 # tflite-micro has no releases: a fixed commit of the main branch.
 TFLM_COMMIT=${TFLM_COMMIT:-38a8f0f87302817ddfa99e6a995c7b71ef7118fe}
 
@@ -83,6 +88,24 @@ stb() {
     cd ..
 }
 
+doomgeneric() {
+    if [ ! -d doomgeneric/.git ]; then
+        git clone -q https://github.com/ozkl/doomgeneric.git
+    fi
+    git -C doomgeneric fetch -q origin "$DOOMGENERIC_COMMIT" 2>/dev/null || true
+    git -C doomgeneric checkout -q "$DOOMGENERIC_COMMIT"
+    echo "ok  doomgeneric $(git -C doomgeneric rev-parse --short HEAD)"
+}
+
+freedoom() {
+    mkdir -p freedoom && cd freedoom
+    z=freedoom-$FREEDOOM_VER.zip
+    [ -f "$z" ] || curl -sSfLO "https://github.com/freedoom/freedoom/releases/download/v$FREEDOOM_VER/$z"
+    check "$z" "$FREEDOOM_SHA"
+    [ -f "freedoom-$FREEDOOM_VER/freedoom1.wad" ] || unzip -q "$z"
+    cd ..
+}
+
 tflite_micro() {
     if [ ! -d tflite-micro/.git ]; then
         git clone -q --depth 1 https://github.com/tensorflow/tflite-micro.git
@@ -100,7 +123,7 @@ tflite_micro() {
     echo "ok  tflm-tree"
 }
 
-if [ $# -eq 0 ]; then set -- sqlite microdot mongoose stb minimp3 tflite-micro; fi
+if [ $# -eq 0 ]; then set -- sqlite microdot mongoose stb minimp3 tflite-micro doomgeneric freedoom; fi
 for p in "$@"; do
     case $p in
         sqlite) sqlite ;;
@@ -109,6 +132,8 @@ for p in "$@"; do
         stb) stb ;;
         minimp3) minimp3 ;;
         tflite-micro) tflite_micro ;;
+        doomgeneric) doomgeneric ;;
+        freedoom) freedoom ;;
         *) echo "unknown: $p" >&2; exit 2 ;;
     esac
 done

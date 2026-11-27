@@ -1,0 +1,6 @@
+#!/bin/sh
+# doom - Freedoom (episode 1) in the terminal of the Waveshare ESP32-P4-WIFI6.
+# Options: -cols N, -fps N, -skill 1-5, -warp 1 M, -truecolor, -nostatus,
+# -stats.  Ctrl-C quits.  Saves and settings go to /home/m5/doom.
+cd /home/m5/doom || { echo "doom: no /home/m5/doom (make deploy-wad)" >&2; exit 1; }
+exec /home/m5/bin/doom-p4 -iwad /home/m5/doom/freedoom1-e1.wad "$@"

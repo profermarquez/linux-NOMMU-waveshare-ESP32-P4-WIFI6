@@ -1670,6 +1670,73 @@ con Wi-Fi (30 s, o 57 s con el reintento).
 - La causa de fondo de las fallas del enlace SDIO sigue sin encontrarse: el
   reintento las esquiva.
 
+### 11.14 Doom en la terminal
+
+**Doom (1993)**, el motor [doomgeneric](https://github.com/ozkl/doomgeneric)
+con los datos libres de [Freedoom](https://freedoom.github.io/), corre en la
+placa y se juega por SSH.  La placa no tiene pantalla, así que cada cuadro
+se dibuja en la terminal de tu computadora con caracteres.  Instalación y
+teclas: en el README, "Doom en la terminal".  Fuentes:
+`examples/juegos/doom/`.
+
+#### Cómo se ve en una terminal
+
+- Doom dibuja su cuadro normal de 320×200 con su paleta de 256 colores.
+- `doomgeneric_p4term.c` lo achica al tamaño de la terminal (promediando
+  píxeles) y lo escribe con el medio bloque `▀`: el color de la letra es el
+  píxel de arriba y el del fondo el de abajo.  Una terminal de 80 columnas
+  muestra así 80×60 píxeles, con la proporción 4:3 del juego.
+- Colores: los 256 de xterm (`-truecolor` usa 24 bits, más bytes).
+- Solo manda los caracteres que cambiaron desde el cuadro anterior, y
+  tampoco los que cambiaron muy poco de color (`-hyst N`).
+- Los mensajes que Doom imprime al arrancar van a `/tmp/doom.log`.
+
+#### Qué hubo que resolver
+
+| Problema | Qué se hizo |
+|---|---|
+| Doom pide 6 MB seguidos para sus datos | El pool de la placa le niega 5 MB a un programa (se guarda ~1,2 MB para el sistema): se piden 4 MB (`i_system.c`).  Alcanzan: con un nivel cargado quedan ~2,9 MB libres |
+| El programa ocupa ~752 KB al cargarse | Más que los ~496 KB que se creía el límite (11.5), pero carga: hay bloques libres más grandes |
+| La microSD lee a ~27 KB/s (SPI por software) y Doom leía 12 MB al arrancar, para saber el tamaño de cada textura y sprite | `trim_wad.py` guarda esas cabeceras en un lump `P4HDRS`, y `r_data.c` las toma de ahí: el arranque pasó de ~8 minutos a segundos |
+| El WAD completo tiene 28,8 MB (19 minutos para copiarlo) | `trim_wad.py` deja el episodio 1, las texturas que usan sus mapas (más interruptores, animaciones y cielos), todos los sprites, flats y sonidos, y saca la música: 12,7 MB |
+| Las demos de los episodios 2–4 cortaban el juego | El WAD recortado repite la de E1M6 |
+| Sin música, Doom no arrancaba (`d_introa not found`) | `s_sound.c` sigue sin música |
+| La terminal no avisa cuando se suelta una tecla | Una tecla cuenta como apretada mientras se repite; se suelta 260 ms después de apretarla o 90 ms después de la última repetición |
+
+Los cambios a doomgeneric están en `doom-p4.patch` (5 archivos); el
+Makefile lo aplica sobre una copia.
+
+#### Medido en la placa
+
+Con la demo de E1M6 y el nivel ya cargado (`doom -stats -fps 35
+-demoprecache`, 80 columnas):
+
+| | Promedio |
+|---|---|
+| Doom (lógica + dibujo de un cuadro) | 20–40 ms |
+| Convertir el cuadro a caracteres | ~6 ms |
+| Mandarlo a la terminal | 30–100 ms, con picos de 500 ms |
+| Tamaño de un cuadro | 10–13 KB (antes de optimizar: ~21 KB) |
+| Cuadros por segundo | 15–18, hasta 35 |
+| Lecturas de la microSD durante el juego | ninguna |
+
+A 120 columnas (120×90 píxeles): ~8 cuadros por segundo, ~32 KB por cuadro.
+
+**Lo que limita es la red, no el procesador.**  El Dropbear de la placa no
+tiene compresión (`ssh -C` no sirve), así que cada byte viaja por Wi-Fi.
+
+#### Límites
+
+- **Cada nivel tarda ~1 minuto en cargar** desde la microSD.  Con el WAD en
+  la flash del P4 (que lee a ~4 MB/s) serían segundos, pero eso pide cambiar
+  el boot shim y el DTB; no se hizo.
+- **Sin sonido ni música.**
+- Solo el episodio 1.  `trim_wad.py --episodes 12` arma un WAD con dos
+  episodios, más grande y más lento de copiar.
+- Nunca corras dos `doom` a la vez: no hay memoria para dos zonas de 4 MB.
+- `ssh m5@placa doom` no encuentra el programa (el PATH no se carga sin
+  sesión): usá `/home/m5/bin/doom`.
+
 ---
 
 ## Anexo A. Qué se hizo y por qué funcionó

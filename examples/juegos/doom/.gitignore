@@ -1,0 +1,4 @@
+doom-p4
+build/
+*.wad
+*.gdb

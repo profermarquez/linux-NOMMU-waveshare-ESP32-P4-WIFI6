@@ -1,5 +1,23 @@
 # Cambios
 
+## Doom en la terminal (2026-11-27)
+
+Ejemplo `examples/juegos/doom/`: doomgeneric (GPL-2.0) con Freedoom
+episodio 1, dibujado en la terminal por SSH.  Los baja
+`examples/terceros/descargar.sh doomgeneric freedoom`.  No cambia ninguna
+imagen de `firmware/`.  Detalle: guía, 11.14.
+
+| Qué | Estado |
+|---|---|
+| Doom jugable en la terminal, 80×60 píxeles en 80 columnas | ✅ 15–18 fps de promedio, hasta 35 |
+| 120 columnas (120×90) | ✅ ~8 fps |
+| WAD recortado con cabeceras precalculadas (`trim_wad.py`): arranque en segundos en vez de ~8 min | ✅ |
+| Sonido y música | ❌ todavía no |
+
+Límites: cada nivel tarda ~1 minuto en cargar desde la microSD (~27 KB/s);
+el teclado de la terminal no avisa cuando se suelta una tecla; no se probó
+todavía con una persona jugando.
+
 ## Bluetooth LE (2026-11-27, sobre la v2 con audio)
 
 Fuentes: `source/0003-waveshare-bluetooth.patch` (después del 0002).

@@ -40,6 +40,7 @@ v0.5.1 (perfil `m3-lab`), adaptado a esta placa.
 | Parlante en el conector SPK (`reproducir`, `radio`) | ✅ con el firmware de audio |
 | Bluetooth LE: escanear (`ble_scan`), anunciar (`ble_adv`), servidor para el celular (`ble-ap`, `ble-server`) | ✅ con el firmware de Bluetooth y el C6 actualizado (no está en `firmware/`) |
 | Bluetooth clásico: parlante Bluetooth (A2DP), puerto serie (SPP) | ❌ el C6 no lo tiene |
+| Doom en la terminal (`doom`, Freedoom episodio 1) | ✅ ~15–18 fps a 80 columnas; cada nivel tarda ~1 min en cargar |
 | Temperatura del chip | ⏸️ en pausa |
 | IPv6, USB OTG, segundo núcleo | ❌ |
 
@@ -93,7 +94,7 @@ a paso, backup y recuperación: **[docs/INSTALAR.md](docs/INSTALAR.md)**.
 | `source/0003-waveshare-bluetooth.patch` | Bluetooth LE: kernel, `hci0` a pedido, `eh-wifid` (actualizar el C6, `bt-on`), herramientas BLE y el reintento del enlace con el C6 al arrancar (aplicar después del 0002) |
 | `firmware/c6-ble/` | Firmware del C6 con Wi-Fi + BLE (`eh_cp_wifi_sta-bt1.bin`) y el `otadata` para volver al de fábrica.  Se graba desde Linux, sin cables |
 | `source/c6-ble-sdkconfig` | La configuración con la que se compiló ese firmware del C6 |
-| `examples/` | Ejemplos (cómo compilarlos en Linux, Windows o macOS: **Tu computadora**): shell, MicroPython (cliente y servidor HTTP, mini navegador `navegador.py`), C (`c-hello`, `c-sysinfo`, `c-gpio`), C++ (`cpp/`), SQLite y visor web de tablas (`sqlite/`), servidor web y API REST en C con Mongoose (`c-api/`), visor de imágenes en la terminal (`ver-imagen/`), TensorFlow Lite Micro (`tflm/`: seno, dígitos, voz), grabador, reproductor y radio por internet (`audio/`), `wifi-ejemplo.txt`.  Guía 11.9–11.13 y la sección de abajo |
+| `examples/` | Ejemplos (cómo compilarlos en Linux, Windows o macOS: **Tu computadora**): shell, MicroPython (cliente y servidor HTTP, mini navegador `navegador.py`), C (`c-hello`, `c-sysinfo`, `c-gpio`), C++ (`cpp/`), SQLite y visor web de tablas (`sqlite/`), servidor web y API REST en C con Mongoose (`c-api/`), visor de imágenes en la terminal (`ver-imagen/`), TensorFlow Lite Micro (`tflm/`: seno, dígitos, voz), grabador, reproductor y radio por internet (`audio/`), Doom en la terminal (`juegos/doom/`), `wifi-ejemplo.txt`.  Guía 11.9–11.14 y la sección de abajo |
 | `LICENSE` | GPL-2.0, la licencia del proyecto base |
 
 ## Imágenes
@@ -218,7 +219,7 @@ Desde la computadora se hacen dos cosas:
 ## Usar la placa: ubicaciones y ejemplos
 
 Lo que sigue se probó en la placa.  La guía completa está en
-[docs/GUIA-DE-USO.md](docs/GUIA-DE-USO.md), secciones 11.9 a 11.13.
+[docs/GUIA-DE-USO.md](docs/GUIA-DE-USO.md), secciones 11.9 a 11.14.
 
 ### Antes de empezar
 
@@ -241,7 +242,8 @@ Lo que sigue se probó en la placa.  La guía completa está en
 
 | Carpeta | Dónde vive | Qué hay |
 |---|---|---|
-| `/home/m5/bin` | microSD (ext4, `WSDATA`) | los programas: `navegar`, `sqlite3`, `servidor-web`, `api-sqlite`, `ver-imagen`, `tflm-seno`, `tflm-mnist`, `tflm-voz`, `grabar`, `reproducir`, `radio`, `radio-rfi.sh`… |
+| `/home/m5/bin` | microSD (ext4, `WSDATA`) | los programas: `navegar`, `sqlite3`, `servidor-web`, `api-sqlite`, `ver-imagen`, `tflm-seno`, `tflm-mnist`, `tflm-voz`, `grabar`, `reproducir`, `radio`, `radio-rfi.sh`, `doom`… |
+| `/home/m5/doom` | microSD | el WAD de Doom (`freedoom1-e1.wad`), la configuración y las partidas guardadas |
 | `/home/m5` | microSD | bases SQLite (`lecturas.db`, `notas.db`…), grabaciones `.wav` |
 | `/home/m5/imagenes` | microSD | dígitos de ejemplo (`sample0.png` … `sample9.png`) e imágenes propias |
 | `/home/m5/audio` | microSD | grabaciones, y los WAV de prueba de 1 s: `yes_1000ms.wav`, `no_1000ms.wav`, `silence_1000ms.wav`, `noise_1000ms.wav` |
@@ -486,6 +488,59 @@ tflm-voz -m -v                   # escuchar el micrófono en vivo; Ctrl+C para s
 - Solo conoce "yes" y "no", en inglés.
 - **Todavía no probé** que reconozca una voz real hablándole a la placa.
 
+### Doom en la terminal (`doom`)
+
+**Doom (1993)** corriendo en la placa y dibujado en tu terminal con
+caracteres de color: cada `▀` lleva 2 píxeles.  Es el motor
+[doomgeneric](https://github.com/ozkl/doomgeneric) con los datos libres de
+[Freedoom](https://freedoom.github.io/) (episodio 1, 9 niveles).
+
+```bash
+sh examples/terceros/descargar.sh doomgeneric freedoom   # desde tu computadora, una vez
+make -C examples/juegos/doom deploy PLACA=stamp-p4.local # compila e instala doom en /home/m5/bin
+make -C examples/juegos/doom deploy-wad PLACA=stamp-p4.local   # el WAD, 12,7 MB: ~9 min
+ssh -t m5@stamp-p4.local /home/m5/bin/doom               # a jugar (o entrá por ssh y escribí doom)
+```
+
+| Tecla | Qué hace |
+|---|---|
+| ↑ ↓ / W S | avanzar / retroceder |
+| ← → | girar |
+| A D | paso lateral |
+| F o J | disparar |
+| Espacio o E | usar / abrir puertas |
+| 1–7 | armas |
+| Tab | mapa |
+| Enter / Esc | menú |
+| Ctrl-C | salir |
+
+Opciones: `doom -cols 120` (más resolución, menos cuadros), `doom -skill 2`,
+`doom -warp 1 3` (directo a E1M3), `doom -stats` (tiempos detallados).
+
+Medido en la placa, con la demo de E1M6:
+
+| Columnas | Píxeles | Cuadros por segundo | KB por cuadro |
+|---|---|---|---|
+| 80 (por defecto) | 80×60 | 15–18 de promedio, hasta 35 | 10–13 |
+| 120 | 120×90 | ~8 de promedio, hasta 34 | ~32 |
+
+- **Cada nivel tarda ~1 minuto en cargar:** lee ~1,9 MB de la microSD, que
+  va a ~27 KB/s.  Después no la vuelve a leer: el nivel entra entero en los
+  4 MB de memoria de Doom.
+- **Lo que limita es mandar la imagen por Wi-Fi** (~200–250 KB/s, Dropbear
+  sin compresión).  Doom dibuja cada cuadro en 20–40 ms.
+- **El teclado:** la terminal avisa cuando apretás una tecla pero no cuando
+  la soltás.  Una tecla cuenta como apretada mientras se repite, y se suelta
+  ~0,1–0,26 s después.  Si caminar se siente a saltos, bajá la demora de
+  repetición del teclado en tu computadora.
+- Sin sonido ni música todavía.
+- Hace falta una terminal con 256 colores y el carácter `▀` (Terminal de
+  macOS, Windows Terminal, cualquier terminal de Linux).
+- **El WAD está recortado** (`trim_wad.py`): episodio 1, solo las texturas que
+  usan sus mapas, sin música, y con un lump `P4HDRS` con las cabeceras de
+  texturas y sprites.  Sin eso, Doom leía 12 MB de la microSD al arrancar
+  (~8 minutos).  Detalle en la guía, 11.14.
+
 ### Bluetooth (BLE): `ble_scan`, `ble-ap`, `ble-server`
 
 El ESP32-C6 de la placa también tiene **Bluetooth LE** (Low Energy).  Hace
@@ -581,6 +636,9 @@ write: hola desde el Mac    notify: echo: hola desde el Mac
   Apache-2.0.  `firmware/c6-ble/` es su ejemplo `eh_cp_wifi_sta` compilado
   con Bluetooth, sin cambios en el código.
 - `ble_scan`, `ble_adv` y `hci_up` vienen de linux-waveshare-xc (GPL-2.0).
+- Doom: [doomgeneric](https://github.com/ozkl/doomgeneric) (GPL-2.0) y
+  [Freedoom](https://freedoom.github.io/) (licencia BSD).  No están en el
+  repositorio: los baja `examples/terceros/descargar.sh`.
 - Linux, BusyBox, uClibc-ng, Dropbear y MicroPython: cada uno con su
   licencia.
 

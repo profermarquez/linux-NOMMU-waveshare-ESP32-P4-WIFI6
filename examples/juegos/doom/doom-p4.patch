@@ -1,0 +1,97 @@
+--- a/g_game.c	2026-11-27 20:14:12
++++ b/g_game.c	2026-11-27 20:14:12
+@@ -2205,7 +2205,9 @@
+     }
+ 
+     // don't spend a lot of time in loadlevel 
+-    precache = false;
++    // (P4 port: -demoprecache loads the level's graphics anyway, to
++    // measure how a real game behaves once everything is loaded)
++    precache = M_CheckParm("-demoprecache") > 0;
+     G_InitNew (skill, episode, map); 
+     precache = true; 
+     starttime = I_GetTime (); 
+--- a/i_system.c	2026-11-27 20:38:08
++++ b/i_system.c	2026-11-27 20:38:08
+@@ -55,8 +55,8 @@
+ #include <CoreFoundation/CFUserNotification.h>
+ #endif
+ 
+-#define DEFAULT_RAM 6 /* MiB */
+-#define MIN_RAM     6  /* MiB */
++#define DEFAULT_RAM 4 /* MiB; P4 port: the board pool refuses 5 MB */
++#define MIN_RAM     3 /* MiB, P4 port */
+ 
+ 
+ typedef struct atexit_listentry_s atexit_listentry_t;
+--- a/r_data.c	2026-11-27 19:53:07
++++ b/r_data.c	2026-11-27 19:53:18
+@@ -38,6 +38,9 @@
+ 
+ #include "r_data.h"
+ 
++/* P4 port: patch/sprite headers from the P4HDRS lump (doomgeneric_p4term.c). */
++const patch_t *P4_PatchHeader(int lump);
++
+ //
+ // Graphics.
+ // DOOM graphics for walls and sprites
+@@ -325,7 +328,7 @@
+ 	 i<texture->patchcount;
+ 	 i++, patch++)
+     {
+-	realpatch = W_CacheLumpNum (patch->patch, PU_CACHE);
++	realpatch = (patch_t *) P4_PatchHeader (patch->patch);   /* P4: header only */
+ 	x1 = patch->originx;
+ 	x2 = x1 + SHORT(realpatch->width);
+ 	
+@@ -670,7 +673,7 @@
+ 	if (!(i&63))
+ 	    printf (".");
+ 
+-	patch = W_CacheLumpNum (firstspritelump+i, PU_CACHE);
++	patch = (patch_t *) P4_PatchHeader (firstspritelump+i);   /* P4: header only */
+ 	spritewidth[i] = SHORT(patch->width)<<FRACBITS;
+ 	spriteoffset[i] = SHORT(patch->leftoffset)<<FRACBITS;
+ 	spritetopoffset[i] = SHORT(patch->topoffset)<<FRACBITS;
+--- a/s_sound.c	2026-11-27 20:04:13
++++ b/s_sound.c	2026-11-27 20:04:13
+@@ -634,7 +634,15 @@
+     if (!music->lumpnum)
+     {
+         M_snprintf(namebuf, sizeof(namebuf), "d_%s", DEH_String(music->name));
+-        music->lumpnum = W_GetNumForName(namebuf);
++        music->lumpnum = W_CheckNumForName(namebuf);
++    }
++
++    /* P4 port: the trimmed WAD has no music (and there is no music
++     * player): carry on without it. */
++    if (music->lumpnum < 0)
++    {
++        music->lumpnum = 0;
++        return;
+     }
+ 
+     music->data = W_CacheLumpNum(music->lumpnum, PU_STATIC);
+--- a/w_file_stdc.c	2026-11-27 20:09:16
++++ b/w_file_stdc.c	2026-11-27 20:09:16
+@@ -66,6 +66,8 @@
+ // Read data from the specified position in the file into the 
+ // provided buffer.  Returns the number of bytes read.
+ 
++unsigned long p4_wad_read_bytes, p4_wad_reads;
++
+ size_t W_StdC_Read(wad_file_t *wad, unsigned int offset,
+                    void *buffer, size_t buffer_len)
+ {
+@@ -82,6 +84,10 @@
+ 
+     result = fread(buffer, 1, buffer_len, stdc_wad->fstream);
+ 
++    /* P4 port: bytes read from the WAD, shown on the status line. */
++    p4_wad_read_bytes += result;
++    p4_wad_reads++;
++
+     return result;
+ }
+ 
