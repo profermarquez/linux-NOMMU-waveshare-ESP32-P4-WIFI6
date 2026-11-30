@@ -40,7 +40,8 @@ v0.5.1 (perfil `m3-lab`), adaptado a esta placa.
 | Parlante en el conector SPK (`reproducir`, `radio`) | ✅ con el firmware de audio |
 | Bluetooth LE: escanear (`ble_scan`), anunciar (`ble_adv`), servidor para el celular (`ble-ap`, `ble-server`) | ✅ con el firmware de Bluetooth y el C6 actualizado (no está en `firmware/`) |
 | Bluetooth clásico: parlante Bluetooth (A2DP), puerto serie (SPP) | ❌ el C6 no lo tiene |
-| Sensor de presencia HLK-LD2410C (`presencia`) | ✅ por su salida OUT; distancia por UART no |
+| Sensor de presencia HLK-LD2410C (`presencia`) | ✅ por su salida OUT |
+| El mismo sensor por Bluetooth (`radar`): distancias y energía por zona | ✅ ~9 lecturas por segundo |
 | Doom en la terminal (`doom`, Freedoom episodio 1) | ✅ ~15–18 fps a 80 columnas; cada nivel tarda ~1 min en cargar |
 | Temperatura del chip | ⏸️ en pausa |
 | IPv6, USB OTG, segundo núcleo | ❌ |
@@ -92,6 +93,7 @@ a paso, backup y recuperación: **[docs/INSTALAR.md](docs/INSTALAR.md)**.
 | `CHANGELOG.md` | Qué cambió en la v2, qué está limitado y qué falló |
 | `source/0001-waveshare-esp32-p4-wifi6-v2.patch` | Los cambios respecto del proyecto base (aplicar sobre el commit `69a7312`) |
 | `source/0002-waveshare-audio.patch` | Micrófono y parlante: shim, driver `/dev/ws-audio` y DTB (aplicar después del 0001) |
+| `source/0004-waveshare-bt-doble-free.patch` | Arreglo del driver de Bluetooth: no liberar dos veces un paquete (colgaba el kernel con `radar`; aplicar después del 0003) |
 | `source/0003-waveshare-bluetooth.patch` | Bluetooth LE: kernel, `hci0` a pedido, `eh-wifid` (actualizar el C6, `bt-on`), herramientas BLE y el reintento del enlace con el C6 al arrancar (aplicar después del 0002) |
 | `firmware/c6-ble/` | Firmware del C6 con Wi-Fi + BLE (`eh_cp_wifi_sta-bt1.bin`) y el `otadata` para volver al de fábrica.  Se graba desde Linux, sin cables |
 | `source/c6-ble-sdkconfig` | La configuración con la que se compiló ese firmware del C6 |
@@ -537,9 +539,45 @@ Salida real:
 - `presencia ahora` sirve en scripts: `if /home/m5/bin/presencia ahora; then …`.
 - El sensor apaga OUT unos segundos después de que la persona se va (es
   configurable por su UART, que acá no se usa).
-- **La distancia y la energía de movimiento** salen por el UART del sensor
-  (TX, 256000 baudios).  Linux solo tiene el puerto serie de la consola:
-  leerlo pide agregar otro puerto en el DTB.
+- **La distancia y la energía por zona** las da `radar`, por Bluetooth (abajo).
+
+#### Distancias por Bluetooth (`radar`)
+
+El LD2410C tiene Bluetooth y se anuncia como `HLK-LD2410_xxxx`.  `radar` se
+conecta desde la placa (con el Bluetooth del C6: hace falta el firmware de
+Bluetooth, ver "Bluetooth (BLE)"), manda la clave, activa el modo ingeniería y
+muestra en vivo qué hay a cada distancia.  No usa los cables del sensor.
+
+```sh
+/home/m5/bin/radar            # como root; tabla en vivo, Ctrl-C sale
+/home/m5/bin/radar -1         # una lectura en una línea, para scripts
+/home/m5/bin/radar -c CLAVE   # si cambiaste la clave Bluetooth (de fábrica HiLink)
+/home/m5/bin/radar -a 14:e3:ba:eb:df:81   # un sensor puntual
+```
+
+Salida real:
+
+```
+estado: alguien quieto
+en movimiento:   30 cm, energia   0     quieto:   30 cm, energia  91
+
+zona  distancia      movimiento                quieto
+ 0   0.00-0.75 m  ████▌                 23                         0
+ 1   0.75-1.50 m  ████▌                 23                         0
+ 2   1.50-2.25 m  █▌                     8  ██████████████████▏   91
+ 3   2.25-3.00 m  █▏                     6  ██████▍               32
+ ...
+```
+
+- **Mide distancia, no dirección:** el sensor divide el espacio en 9 zonas
+  de 0,75 m (hasta ~6,75 m) y da la energía de movimiento y de presencia
+  quieta en cada una.  No sabe si algo está a la izquierda o a la derecha.
+- **Una conexión por vez:** cerrá la app HLKRadarTool del celular, y no
+  corras `ble-ap` ni `ble_scan` al mismo tiempo.
+- Al salir apaga el modo ingeniería, así el sensor queda como estaba.
+- **Hace falta `source/0004-waveshare-bt-doble-free.patch`:** sin ese
+  arreglo del driver, cerrar `radar` mientras el sensor manda datos podía
+  colgar el kernel y reiniciar la placa.
 
 ### Doom en la terminal (`doom`)
 

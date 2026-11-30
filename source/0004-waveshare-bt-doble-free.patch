@@ -1,0 +1,61 @@
+Arreglo de Bluetooth: el driver esp_hosted_mcu liberaba dos veces un paquete.
+
+Aplicar despues de 0003-waveshare-bluetooth.patch.
+hci_recv_frame() ya libera el paquete cuando lo rechaza (-ENXIO al cerrar hci0
+con datos llegando) y el driver lo liberaba otra vez; lo mismo al enviar.  Con
+un cliente BLE (radar) que se cerraba mientras el sensor mandaba datos, eso
+tiraba un kernel panic en skb_dequeue (hilo esp_TX).  Probado: 182 paquetes
+rechazados sin colgarse.
+Commit: 936bb67
+
+diff --git a/linux/buildroot-external/package/esp-hosted-mcu/0003-bt-no-double-free.patch b/linux/buildroot-external/package/esp-hosted-mcu/0003-bt-no-double-free.patch
+new file mode 100644
+index 0000000..2aa5baf
+--- /dev/null
++++ b/linux/buildroot-external/package/esp-hosted-mcu/0003-bt-no-double-free.patch
+@@ -0,0 +1,45 @@
++From: Waveshare ESP32-P4-WIFI6 port
++Subject: [PATCH] eh_host_linux_kmod: no double free of BT skbs on errors
++
++hci_recv_frame() always consumes the skb, also when it fails (-ENXIO
++when hci0 is not up: frames that arrive right after a user-channel
++program closes hci0).  esp_hci_rx() freed it again on that error.
++
++esp_bt_send_frame(): esp_send_packet() frees the skb when the TX queue
++refuses it, and the error then made hci_send_frame() free it again.
++
++Seen on the board (2026-11-30): a BLE client (radar) closed hci0 while
++the peer was still notifying; two "Failed to process HCI frame: -6",
++then "Drop invalid tx pkt: len=15926 offset=28494" and a kernel panic in
++skb_dequeue from the esp_TX thread.
++
++--- a/host/linux/eh_host_linux_kmod/driver/src/esp_bt.c	2026-11-30 12:55:05
+++++ b/host/linux/eh_host_linux_kmod/driver/src/esp_bt.c	2026-11-30 12:55:05
++@@ -127,9 +127,11 @@
++ #endif
++ 
++ 	if (ret) {
+++		/* hci_recv_frame() frees the skb on every error path (e.g. -ENXIO
+++		 * when hci0 was just closed): freeing it again here corrupted
+++		 * the slab and later crashed the TX thread in skb_dequeue. */
++ 		esp_err("Failed to process HCI frame: %d\n", ret);
++ 		hdev->stat.err_rx++;
++-		dev_kfree_skb_any(skb);
++ 	} else {
++ 		esp_hci_update_rx_counter(hdev, *type, skb->len);
++ 	}
++@@ -245,9 +247,13 @@
++ 	ret = esp_send_packet(adapter, skb);
++ 
++ 	if (ret) {
+++		/* esp_send_packet() has already freed the skb (and, after a
+++		 * realloc, the caller's original skb is gone too).  Returning an
+++		 * error would make hci_send_frame() free it a second time, so
+++		 * report the drop and return 0: the frame is consumed. */
++ 		esp_err("Failed to send packet, error: %d\n", ret);
++ 		hdev->stat.err_tx++;
++-		return ret;
+++		return 0;
++ 	} else {
++ 		esp_hci_update_tx_counter(hdev, pkt_type, skb->len);
++ 	}

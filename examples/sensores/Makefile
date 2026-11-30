@@ -1,7 +1,8 @@
 # presencia: presence from an HLK-LD2410C radar (OUT on GPIO22), libgpiod 2.
+# radar: the same sensor over Bluetooth LE (distances and energy per gate).
 #
 # On Linux, WSL2 (Windows) or macOS (re-runs in the Linux VM): see ../host.mk
-#   make                 compile ./presencia
+#   make                 compile ./presencia and ./radar
 #   make deploy          copy it to $(DESTINO) on the board
 #   make clean
 # libgpiod comes from the Buildroot build of the image ($(BUILDROOT_OUT)/staging),
@@ -25,7 +26,7 @@ clean:
 
 else
 
-all: presencia
+all: presencia radar
 
 presencia: presencia.c
 	$(call need_cc,$(CC))
@@ -36,12 +37,20 @@ presencia: presencia.c
 	rm -f $@.gdb
 	$(call show_ram,$@)
 
+# radar: raw HCI over the C6's Bluetooth, no libraries.
+radar: radar.c
+	$(call need_cc,$(CC))
+	$(CC) -Os -fPIC -Wall $< -o $@ -Wl,-elf2flt=-r
+	$(FLTHDR) -s 32768 $@
+	rm -f $@.gdb
+	$(call show_ram,$@)
+
 clean:
-	rm -f presencia presencia.gdb
+	rm -f presencia presencia.gdb radar radar.gdb
 
 endif
 
 deploy: all
 	ssh $(SSH_OPTS) $(USUARIO)@$(PLACA) 'mkdir -p $(DESTINO)'
-	$(SCP) $(SSH_OPTS) presencia $(USUARIO)@$(PLACA):$(DESTINO)/
-	@echo "copied presencia to $(USUARIO)@$(PLACA):$(DESTINO)"
+	$(SCP) $(SSH_OPTS) presencia radar $(USUARIO)@$(PLACA):$(DESTINO)/
+	@echo "copied presencia and radar to $(USUARIO)@$(PLACA):$(DESTINO)"

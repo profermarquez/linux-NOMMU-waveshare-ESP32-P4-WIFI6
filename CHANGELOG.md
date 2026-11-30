@@ -1,5 +1,16 @@
 # Cambios
 
+## Sensor de presencia y radar por Bluetooth (2026-11-30)
+
+| Qué | Estado |
+|---|---|
+| `presencia`: el pin OUT del HLK-LD2410C (GPIO22), cambios con la hora | ✅ |
+| `radar`: el mismo sensor por Bluetooth, distancias y energía en 9 zonas | ✅ ~9 lecturas por segundo |
+| `source/0004-waveshare-bt-doble-free.patch`: el driver liberaba dos veces los paquetes de Bluetooth rechazados | ✅ 182 rechazos sin colgarse (antes 2 colgaban el kernel) |
+
+El SPI del conector (GPIO21/22/23/26) hay que desactivarlo para el sensor
+cableado; con `radar` (Bluetooth) no hace falta.
+
 ## Doom en la terminal (2026-11-27)
 
 Ejemplo `examples/juegos/doom/`: doomgeneric (GPL-2.0) con Freedoom
