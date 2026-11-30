@@ -40,6 +40,7 @@ v0.5.1 (perfil `m3-lab`), adaptado a esta placa.
 | Parlante en el conector SPK (`reproducir`, `radio`) | ✅ con el firmware de audio |
 | Bluetooth LE: escanear (`ble_scan`), anunciar (`ble_adv`), servidor para el celular (`ble-ap`, `ble-server`) | ✅ con el firmware de Bluetooth y el C6 actualizado (no está en `firmware/`) |
 | Bluetooth clásico: parlante Bluetooth (A2DP), puerto serie (SPP) | ❌ el C6 no lo tiene |
+| Sensor de presencia HLK-LD2410C (`presencia`) | ✅ por su salida OUT; distancia por UART no |
 | Doom en la terminal (`doom`, Freedoom episodio 1) | ✅ ~15–18 fps a 80 columnas; cada nivel tarda ~1 min en cargar |
 | Temperatura del chip | ⏸️ en pausa |
 | IPv6, USB OTG, segundo núcleo | ❌ |
@@ -94,7 +95,7 @@ a paso, backup y recuperación: **[docs/INSTALAR.md](docs/INSTALAR.md)**.
 | `source/0003-waveshare-bluetooth.patch` | Bluetooth LE: kernel, `hci0` a pedido, `eh-wifid` (actualizar el C6, `bt-on`), herramientas BLE y el reintento del enlace con el C6 al arrancar (aplicar después del 0002) |
 | `firmware/c6-ble/` | Firmware del C6 con Wi-Fi + BLE (`eh_cp_wifi_sta-bt1.bin`) y el `otadata` para volver al de fábrica.  Se graba desde Linux, sin cables |
 | `source/c6-ble-sdkconfig` | La configuración con la que se compiló ese firmware del C6 |
-| `examples/` | Ejemplos (cómo compilarlos en Linux, Windows o macOS: **Tu computadora**): shell, MicroPython (cliente y servidor HTTP, mini navegador `navegador.py`), C (`c-hello`, `c-sysinfo`, `c-gpio`), C++ (`cpp/`), SQLite y visor web de tablas (`sqlite/`), servidor web y API REST en C con Mongoose (`c-api/`), visor de imágenes en la terminal (`ver-imagen/`), TensorFlow Lite Micro (`tflm/`: seno, dígitos, voz), grabador, reproductor y radio por internet (`audio/`), Doom en la terminal (`juegos/doom/`), `wifi-ejemplo.txt`.  Guía 11.9–11.14 y la sección de abajo |
+| `examples/` | Ejemplos (cómo compilarlos en Linux, Windows o macOS: **Tu computadora**): shell, MicroPython (cliente y servidor HTTP, mini navegador `navegador.py`), C (`c-hello`, `c-sysinfo`, `c-gpio`), C++ (`cpp/`), SQLite y visor web de tablas (`sqlite/`), servidor web y API REST en C con Mongoose (`c-api/`), visor de imágenes en la terminal (`ver-imagen/`), TensorFlow Lite Micro (`tflm/`: seno, dígitos, voz), grabador, reproductor y radio por internet (`audio/`), sensor de presencia (`sensores/`), Doom en la terminal (`juegos/doom/`), `wifi-ejemplo.txt`.  Guía 11.9–11.14 y la sección de abajo |
 | `LICENSE` | GPL-2.0, la licencia del proyecto base |
 
 ## Imágenes
@@ -487,6 +488,58 @@ tflm-voz -m -v                   # escuchar el micrófono en vivo; Ctrl+C para s
 - En vivo clasifica cada 200 ms y usa ~30 % de la CPU.
 - Solo conoce "yes" y "no", en inglés.
 - **Todavía no probé** que reconozca una voz real hablándole a la placa.
+
+### Sensor de presencia (`presencia`)
+
+Un radar **HLK-LD2410C** (24 GHz) detecta personas, también quietas.  Su
+pin OUT queda en alto mientras hay alguien.
+
+| LD2410C | Placa |
+|---|---|
+| OUT | GPIO22 |
+| RX | GPIO23 |
+| TX | GPIO26 |
+| VCC | 3V3 (anda; la hoja de datos pide 5 V: VBUS) |
+| GND | GND |
+
+GPIO22, 23 y 26 son el **SPI del conector**: con el SPI activo, Linux
+maneja GPIO22 y GPIO26 como salidas y pelea con el sensor.  Hay que
+liberarlos, como `root`:
+
+```sh
+echo spi-gpio-hdr > /sys/bus/platform/drivers/spi_gpio/unbind   # hasta el próximo reinicio
+```
+
+Para que quede siempre, el DTB tiene que traer el nodo `spi-gpio-hdr` con
+`status = "disabled"`: se pierde `/dev/spidev1.0`; el Wi-Fi, el Bluetooth y
+la microSD no cambian (probado en la placa).
+
+```bash
+make -C examples/sensores deploy PLACA=stamp-p4.local     # desde tu computadora
+```
+
+```sh
+/home/m5/bin/presencia            # como root: estado y cada cambio, con la hora
+/home/m5/bin/presencia ahora      # una vez; sale 0 si hay alguien, 1 si no
+/home/m5/bin/presencia -p 47      # otro pin
+```
+
+Salida real:
+
+```
+12:31:52  no hay nadie   (sensor en GPIO22; Ctrl-C sale)
+12:32:02  llego alguien         (no hubo nadie 10 s)
+```
+
+- **Hace falta root:** en esta imagen `/dev/gpiochip*` son solo de root.
+- Lee el pin cada 100 ms (el driver de GPIO no tiene interrupciones) y
+  cuenta un cambio cuando dura 300 ms.  Usa muy poca CPU.
+- `presencia ahora` sirve en scripts: `if /home/m5/bin/presencia ahora; then …`.
+- El sensor apaga OUT unos segundos después de que la persona se va (es
+  configurable por su UART, que acá no se usa).
+- **La distancia y la energía de movimiento** salen por el UART del sensor
+  (TX, 256000 baudios).  Linux solo tiene el puerto serie de la consola:
+  leerlo pide agregar otro puerto en el DTB.
 
 ### Doom en la terminal (`doom`)
 

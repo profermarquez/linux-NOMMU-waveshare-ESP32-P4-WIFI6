@@ -35,6 +35,10 @@ GPIO; el resto es alimentación y control.
 - **Reservados por el kernel** (no se pueden pedir): GPIO0, 1, 6, 9–13 (I²S
   del códec de audio), 14–19 (SDIO del C6: pedir uno cortaría el Wi-Fi) y
   24/25 (par USB). En el banco 1, 39–44 son la microSD (los usa el kernel).
+- **SPI del conector (GPIO21, 22, 23, 26):** si se usan para otra cosa (por
+  ejemplo el sensor de presencia del README), hay que desactivar el SPI:
+  `echo spi-gpio-hdr > /sys/bus/platform/drivers/spi_gpio/unbind` (hasta
+  reiniciar) o el nodo `spi-gpio-hdr` con `status = "disabled"` en el DTB.
 - **LED:** la placa sólo tiene el LED de encendido. Para probar, un LED
   externo: GPIO → resistencia de 330 Ω → ánodo del LED, cátodo → GND.
 
