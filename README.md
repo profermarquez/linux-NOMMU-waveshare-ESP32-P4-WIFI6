@@ -717,6 +717,152 @@ write: hola desde el Mac    notify: echo: hola desde el Mac
   grabar `firmware/c6-ble/otadata-ota0.bin` en `0xd000` del C6 con un
   adaptador USB-serie en sus pads (ver la guía, 11.13).
 
+## Todos los comandos
+
+Referencia de lo que hay en la placa.  Los de `/usr/bin` y `/usr/sbin` vienen
+en la imagen; los de `/home/m5/bin` se instalan desde `examples/` con
+`make deploy` y viven en la microSD.
+
+- **Root o `m5`:** los de `/usr/sbin`, los GPIO y el Bluetooth piden `root`.
+  Como `root`, los de la microSD van con la ruta completa
+  (`/home/m5/bin/doom`); como `m5`, con el nombre solo.
+- **Por SSH con un comando** (`ssh m5@placa comando`) no se carga el PATH:
+  usá la ruta completa.
+- **(BT)**: necesita el firmware de Bluetooth y el C6 actualizado (ver
+  "Bluetooth (BLE)").  **(audio)**: necesita el firmware de audio.
+
+### Estado del sistema
+
+| Comando | Qué hace |
+|---|---|
+| `sysinfo` | versión, tiempo encendida, memoria, Wi-Fi y el último cuelgue |
+| `cat /sys/kernel/board/nommu_pool` | memoria del pool para programas: usada, bloque libre más grande |
+| `dmesg`, `top`, `free`, `df -h /home/m5` | lo de siempre (BusyBox) |
+| `sdio-diag` | estado del enlace SDIO con el C6 (diagnóstico) |
+| `time-sync` | pone la hora por NTP (se hace sola al conectarse) |
+| `boot-save` | guarda en la flash los cambios de `/boot` (configuración, redes, claves SSH) |
+| `reboot`, `poweroff` | reiniciar, apagar |
+
+### Wi-Fi y red
+
+| Comando | Qué hace |
+|---|---|
+| `wifi-status` | estación y punto de acceso: estado, IP, señal, redes guardadas |
+| `wifi-scan` | redes que se ven, con señal y seguridad |
+| `wifi-connect [SSID]` | guarda una red y se conecta (pide la contraseña sin mostrarla) |
+| `wifi-forget SSID` | borra una red guardada |
+| `wifi-reload` | vuelve a leer `wifi.txt` y las redes guardadas sin reiniciar |
+| `ap-on` | prende el punto de acceso (`192.168.4.1`), sin cortar la estación |
+| `ap-off [force]` | lo apaga (`force` si la estación no está conectada) |
+| `ap-config` | muestra o cambia el punto de acceso: `ssid=`, `canal=`… |
+| `wget URL` | descarga; con `https://` verifica el certificado (usa `https-get`) |
+| `https-get URL` | cliente HTTPS: `-o ARCHIVO`, `-S` cabeceras |
+| `ping`, `nc`, `ifconfig`, `ip`, `route`, `netstat`, `nslookup` | red (BusyBox) |
+| `tcpdump -i ethsta0` | captura de paquetes |
+| `ssh`, `scp`, `dbclient` | cliente SSH hacia otras máquinas |
+
+### Coprocesador ESP32-C6 (`eh-wifictl`)
+
+| Comando | Qué hace |
+|---|---|
+| `eh-wifictl status` / `scan` / `reload` | lo mismo que `wifi-status`, `wifi-scan`, `wifi-reload` |
+| `eh-wifictl connect SSID` | conectarse a una red guardada |
+| `eh-wifictl ap-on` / `ap-off [force]` / `ap-reload` | punto de acceso |
+| `eh-wifictl c6-info` | versión del firmware del C6 |
+| `eh-wifictl c6-ota ARCHIVO` | graba un firmware del C6 en su ranura libre y lo verifica |
+| `eh-wifictl c6-activate` | el C6 arranca ese firmware y se reinicia |
+| `eh-wifictl bt-on` / `bt-off` | prende o apaga el controlador Bluetooth del C6 (BT) |
+
+### Bluetooth LE (BT)
+
+| Comando | Qué hace |
+|---|---|
+| `ble_scan` | escanea 20 s: dirección, señal y nombre de lo que hay cerca |
+| `ble_scan reset` | solo prueba que el controlador conteste |
+| `ble_adv [NOMBRE]` | anuncia la placa (sin aceptar conexiones) |
+| `ble-ap [NOMBRE]` | servidor para el celular en segundo plano (Nordic UART); `ble-ap status`, `ble-ap stop` |
+| `ble-server [NOMBRE]` | el mismo servidor en primer plano: ves lo que manda el celular y le escribís |
+| `ble_server [NOMBRE]` | el programa que usan los dos de arriba |
+| `hci_up` | levanta `hci0` por el camino del kernel (diagnóstico) |
+
+Un programa de Bluetooth por vez.
+
+### GPIO, I2C y SPI
+
+| Comando | Qué hace |
+|---|---|
+| `pin lista` | pines del conector, si están en uso y su dirección |
+| `pin N` / `pin N leer pullup` | leer un pin |
+| `pin N 1` / `pin N 0` | ponerlo en alto o en bajo |
+| `pin N parpadear VECES MS` | parpadear |
+| `gpio-parpadeo N VECES MS` | lo mismo, en C (ejemplo de libgpiod) |
+| `gpiodetect`, `gpioinfo`, `gpioget`, `gpioset` | herramientas de libgpiod 2.2 |
+| `i2cdetect -y 0`, `i2cget`, `i2cset`, `i2cdump`, `i2ctransfer` | bus I²C en GPIO7/8 (`/dev/i2c-0`) |
+| `spidev_test -D /dev/spidev1.0` | bus SPI del conector (si no está desactivado para un sensor) |
+
+### Sensores (`examples/sensores`)
+
+| Comando | Qué hace |
+|---|---|
+| `presencia` | radar HLK-LD2410C por su pin OUT: muestra cada llegada y salida, con la hora |
+| `presencia ahora` | una lectura; sale 0 si hay alguien, 1 si no |
+| `radar` | el mismo sensor por Bluetooth: distancias y energía en 9 zonas, en vivo (BT) |
+| `radar -1` | una lectura en una línea, para scripts (BT) |
+
+### Audio (`examples/audio`, audio)
+
+| Comando | Qué hace |
+|---|---|
+| `grabar -s 10 voz.wav` | graba el micrófono |
+| `reproducir archivo.wav` | reproduce en el parlante; `-v` volumen, `-t 440 -s 5` un tono |
+| `radio [URL]` | radio por internet (MP3 por `http://`) |
+| `radio-rfi.sh` | la radio RFI Monde con volumen al máximo |
+
+### Programar
+
+| Comando | Qué hace |
+|---|---|
+| `micropython`, `python3`, `python` | MicroPython 1.22 |
+| `micropython-tls` | MicroPython con `ssl` y el módulo `https` |
+| `vi` | editor |
+| `navegar URL` | navegador de texto (MicroPython) |
+| `stl-demo`, `threads-demo`, `sockets-demo` | ejemplos de C++ |
+
+### Bases de datos, web e IA
+
+| Comando | Qué hace |
+|---|---|
+| `sqlite3 base.db` | consola de SQLite |
+| `micropython /home/m5/bin/ver_tablas.py base.db` | ver las tablas en el navegador (puerto 8080) |
+| `servidor-web` | servidor web en C (sirve `/home/m5/www`) |
+| `api-sqlite` | API REST en C con SQLite |
+| `micropython /home/m5/bin/api_microdot.py` | API REST en MicroPython |
+| `ver-imagen foto.jpg` | ver una imagen en la terminal |
+| `tflm-seno`, `tflm-mnist imagen.png`, `tflm-voz archivo.wav` | TensorFlow Lite Micro: seno, dígitos, "yes"/"no" |
+
+### Juegos
+
+| Comando | Qué hace |
+|---|---|
+| `doom` | Doom (Freedoom episodio 1) en la terminal; `-cols 120`, `-skill 2`, `-warp 1 3`, `-stats` |
+
+### BusyBox
+
+Además hay unos 185 comandos de BusyBox (`ls`, `cp`, `grep`, `sed`, `awk`,
+`find`, `tar`, `gzip`, `ps`, `kill`, `mount`, `top`, `free`…), repartidos en
+varios binarios para ahorrar memoria.  Para verlos todos:
+`ls -l /bin /sbin /usr/bin /usr/sbin | grep busybox`.  No hay `crontab`.
+
+### Los que no se usan a mano, o no andan en esta placa
+
+| Comando | Por qué |
+|---|---|
+| `eh-wifid`, `respawn`, `run-system`, `mdnsd`, `dropbear`, `udhcpc`, `watchdog-feed`, `update-status`, `boot-commit`, `bootsyncd`, `firstboot` | servicios internos: los arranca el sistema |
+| `wpa_supplicant`, `iw` | de la placa base; acá el Wi-Fi lo maneja `eh-wifid` |
+| `usb-lun`, `autorun` | para el disco USB de la Stamp-P4; esta placa no lo tiene |
+| `temperatura` | el sensor de temperatura del chip está desactivado (colgaba el arranque) |
+| `deepsleep` | sueño profundo; no está probado en esta placa |
+
 ## Créditos y licencia
 
 - Proyecto base:
